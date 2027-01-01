@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kemeted Football Club | Inscription</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0c0e;--or:#c9a24b;--ivoire:#f4efe3;--gris:#a8a396}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100dvh;background:radial-gradient(circle at 50% -10%,#2a2314,var(--bg) 60%);color:var(--ivoire);font:16px/1.5 Inter,sans-serif;display:flex;justify-content:center;overflow-x:hidden}
+main{width:100%;max-width:520px;padding:20px 20px 32px;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;font-size:12px;font-weight:700;letter-spacing:3px;color:var(--or)}
+.barre{height:8px;background:#222025;border-radius:8px;margin:14px 0 8px;overflow:hidden}
+.barre i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8d6f2b,#f0d488);transition:width .5s}
+.terrain{height:30px;position:relative}
+.ballon{position:absolute;left:0;top:0;font-size:22px;transition:left .5s,transform .5s}
+section{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;animation:entree .45s both}
+@keyframes entree{from{opacity:0;transform:translateX(60px)}}
+h1,h2{font-family:Anton,sans-serif;font-weight:400;text-transform:uppercase;line-height:1.1}
+h1{font-size:54px}h1 span{color:var(--or)}h2{font-size:34px}
+p{color:var(--gris)}
+input[type=text],input[type=tel],input[type=email],input[type=number]{width:100%;background:#17161a;border:2px solid #3a3527;border-radius:14px;color:var(--ivoire);font:600 20px Inter,sans-serif;padding:16px}
+input:focus{outline:none;border-color:var(--or)}
+.choix{display:grid;gap:10px}
+.choix button{background:#17161a;border:2px solid #3a3527;color:var(--ivoire);border-radius:14px;padding:16px;font:600 17px Inter,sans-serif;text-align:left;cursor:pointer}
+.choix button[aria-pressed=true]{border-color:var(--or);background:#2a2314;transform:scale(1.02)}
+.action{border:0;border-radius:14px;background:var(--or);color:#0c0c0e;font:400 22px Anton,sans-serif;text-transform:uppercase;letter-spacing:1px;padding:16px;cursor:pointer;box-shadow:0 6px 0 #7a6128}
+.action:active{transform:translateY(4px);box-shadow:0 2px 0 #7a6128}
+.action:disabled{opacity:.5}
+.retour{background:none;border:0;color:var(--gris);font:600 14px Inter,sans-serif;padding:10px;cursor:pointer}
+.accord{display:flex;gap:12px;align-items:flex-start;font-size:14px}
+.accord input{width:22px;height:22px;accent-color:var(--or);flex:none}
+#erreur{color:#ff9b8a;min-height:24px;font-weight:600}
+.piege{position:absolute;left:-9999px}
+.but{font-family:Anton,sans-serif;font-size:96px;color:var(--or);text-align:center;animation:but .8s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes but{from{transform:scale(0) rotate(-20deg)}}
+.confetti{position:fixed;top:-12px;width:8px;height:14px;animation:chute 2.6s linear forwards}
+@keyframes chute{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><span>KEMETED FC</span><span id="niveau">BESANÇON</span></header>
+<div class="barre"><i id="jauge"></i></div>
+<div class="terrain" aria-hidden="true"><span class="ballon" id="ballon">⚽</span></div>
+<section id="ecran" aria-live="polite"></section>
+<div id="erreur" role="alert"></div>
+<input class="piege" id="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+</main>
+<script>
+const URL_ENVOI = "https://script.google.com/macros/s/AKfycbzOuaU_1TqnF4bl9z4Sou6ehJmogI-aR3q5JgHMO-tLib-e_8Vu6qnsnQaQL0ZWl38a/exec";
+const mineur = () => Number(r.age) < 18;
+const Q = [
+ {id:"prenom",q:"Ton prénom, champion ?",type:"text",auto:"given-name"},
+ {id:"nom",q:"Et ton nom ?",type:"text",auto:"family-name"},
+ {id:"age",q:"Tu as quel âge ?",type:"number"},
+ {id:"categorie",q:"Ta catégorie",choix:["Jeune","Senior"]},
+ {id:"poste",q:"Choisis ton poste",choix:["🧤 Gardien","🛡️ Défenseur","🎯 Milieu","⚡ Attaquant","🔄 Je découvre"]},
+ {id:"niveau",q:"Ton niveau actuel",choix:["Débutant","Loisir","Déjà joué en club"]},
+ {id:"dispo",q:"Quand peux-tu jouer ?",choix:["Soirs de semaine","Mercredi après-midi","Week-end","Plusieurs créneaux"]},
+ {id:"quartier",q:"Ton quartier ou ta ville",type:"text"},
+ {id:"telephone",q:"Ton numéro de téléphone",type:"tel",auto:"tel"},
+ {id:"email",q:"Ton adresse email",type:"email",auto:"email"},
+ {id:"parent",q:"Nom d'un parent ou responsable",type:"text",si:mineur},
+ {id:"telParent",q:"Son numéro de téléphone",type:"tel",si:mineur}
+];
+const r = {}; let i = -1, accord = false;
+const $ = id => document.getElementById(id);
+const liste = () => Q.filter(x => !x.si || x.si());
+function el(tag, props, parent){const e=Object.assign(document.createElement(tag),props);(parent||$("ecran")).appendChild(e);return e}
+function afficher(){
+  const s=$("ecran"), L=liste(); s.innerHTML=""; $("erreur").textContent="";
+  s.style.animation="none"; s.offsetHeight; s.style.animation="";
+  const p=i<0?0:i/L.length*100;
+  $("jauge").style.width=p+"%"; $("ballon").style.left="calc("+p+"% - "+(p*.22)+"px)"; $("ballon").style.transform="rotate("+p*14+"deg)";
+  $("niveau").textContent=i<0?"BESANÇON":i<L.length?"NIVEAU "+(i+1)+" / "+L.length:"DERNIER TIR";
+  if(i<0){
+    el("h1",{innerHTML:"Rejoins<br>le <span>club</span>"});
+    el("p",{textContent:"Quelques questions, deux minutes, et ta candidature part directement à l'équipe."});
+    el("button",{className:"action",textContent:"Coup d'envoi",onclick:()=>{i=0;afficher()}});
+    return;
+  }
+  if(i>=L.length) return recap();
+  const q=L[i];
+  el("h2",{textContent:q.q,id:"titre"});
+  if(q.choix){
+    const box=el("div",{className:"choix"});
+    q.choix.forEach(c=>{const b=el("button",{type:"button",textContent:c,onclick:()=>{r[q.id]=c;b.setAttribute("aria-pressed","true");box.style.pointerEvents="none";setTimeout(suivant,250)}},box);b.setAttribute("aria-pressed",r[q.id]===c)});
+  } else {
+    const c=el("input",{type:q.type,value:r[q.id]||"",autocomplete:q.auto||"off",maxLength:80});
+    c.setAttribute("aria-labelledby","titre");
+    c.oninput=()=>r[q.id]=c.value.trim();
+    c.onkeydown=e=>{if(e.key==="Enter")suivant()};
+    el("button",{className:"action",textContent:"Suivant",onclick:suivant});
+    c.focus();
+  }
+  retour();
+}
+function retour(){el("button",{className:"retour",textContent:"← Retour",onclick:()=>{i--;afficher()}})}
+function valide(q){
+  const v=String(r[q.id]||"");
+  if(q.id==="age") return /^\d+$/.test(v)&&+v>=6&&+v<=70 ? "" : "Indique un âge entre 6 et 70 ans.";
+  if(q.type==="tel") return v.replace(/\D/g,"").length>=9 ? "" : "Numéro incomplet.";
+  if(q.type==="email") return /^\S+@\S+\.\S+$/.test(v) ? "" : "Adresse email à vérifier.";
+  return v ? "" : "Une réponse pour passer au niveau suivant.";
+}
+function suivant(){
+  const q=liste()[i]; if(!q) return;
+  const e=valide(q); if(e){$("erreur").textContent=e;return}
+  i++; afficher();
+}
+function recap(){
+  el("h2",{textContent:"Prêt à tirer, "+r.prenom+" ?"});
+  el("p",{textContent:r.categorie+" · "+r.poste+" · "+r.niveau});
+  const l=el("label",{className:"accord"});
+  const c=el("input",{type:"checkbox",checked:accord},l); c.onchange=()=>accord=c.checked;
+  el("span",{textContent:"J'accepte que KEMETED utilise ces informations pour me recontacter au sujet du club. "+(mineur()?"Mon parent ou responsable est d'accord. ":"")+"Je peux demander leur suppression à kemeted.association@gmail.com."},l);
+  const b=el("button",{className:"action",textContent:"Envoyer ⚽",onclick:()=>envoyer(b)});
+  retour();
+}
+async function envoyer(b){
+  if(!accord){$("erreur").textContent="Coche la case pour envoyer.";return}
+  b.disabled=true; b.textContent="Envoi en cours";
+  const d=new URLSearchParams({site:$("site").value,accord:"Oui"});
+  liste().forEach(q=>d.append(q.id,r[q.id]));
+  try{
+    const rep=await fetch(URL_ENVOI,{method:"POST",body:d});
+    const j=await rep.json(); if(!j.ok) throw 0;
+    but();
+  }catch(e){
+    b.disabled=false; b.textContent="Réessayer";
+    $("erreur").textContent="L'envoi a échoué. Réessaie ou appelle le 07 58 71 52 76.";
+  }
+}
+function but(){
+  $("ecran").innerHTML=""; $("erreur").textContent=""; $("jauge").style.width="100%"; $("ballon").style.left="calc(100% - 24px)"; $("niveau").textContent="VALIDÉ";
+  el("div",{className:"but",textContent:"BUT !"});
+  el("p",{textContent:"Ta candidature est bien arrivée. L'équipe KEMETED te recontacte bientôt.",style:"text-align:center"});
+  for(let k=0;k<70;k++){const f=el("i",{className:"confetti"},document.body);f.style.cssText="left:"+Math.random()*100+"vw;background:"+["#c9a24b","#f4efe3","#f0d488"][k%3]+";animation-delay:"+Math.random()+"s";setTimeout(()=>f.remove(),4000)}
+}
+afficher();
+</script>
+</body>
+</html>
